@@ -1,0 +1,121 @@
+-200">×</button>
+            </div>
+            <button @click="todos.push({text:'', done:false})" class="w-full py-4 border-2 border-dashed border-stone-200 rounded-3xl text-stone-300 text-xs font-bold">+ 新增清單項目</button>
+        </section>
+    </main>
+
+    <nav class="fixed bottom-6 left-1/2 -translate-x-1/2 w-[90%] glass-card rounded-full px-6 py-4 flex justify-between items-center shadow-2xl z-[100]">
+        <button v-for="v in [{id:'itinerary', icon:'calendar'}, {id:'flight', icon:'plane'}, {id:'finance', icon:'wallet'}, {id:'todo', icon:'list'}]" 
+            :key="v.id" @click="currentView = v.id" 
+            :class="currentView === v.id ? 'text-amber-600 bg-amber-50 p-2 rounded-2xl' : 'text-stone-300 p-2'">
+            <i :data-lucide="v.icon" class="w-6 h-6"></i>
+        </button>
+    </nav>
+</div>
+
+<script>
+    const { createApp, ref, computed, onMounted, watch } = Vue;
+
+    createApp({
+        setup() {
+            const activeDay = ref(1);
+            const currentView = ref('itinerary');
+            const categories = ['景點', '交通', '航班', '美食', '購物', '其他'];
+            const dateRange = [
+                { m: 4, d: 5 }, { m: 4, d: 6 }, { m: 4, d: 7 }, 
+                { m: 4, d: 8 }, { m: 4, d: 9 }, { m: 4, d: 10 }, { m: 4, d: 11 }
+            ];
+
+            const newExpense = ref({ name: '', amount: null });
+
+            const initialData = {
+                todos: [
+                    {text:'護照', done:false}, {text:'網卡', done:false}, {text:'台灣駕照', done:false}, 
+                    {text:'駕照日文譯本', done:false}, {text:'信用卡', done:false}, {text:'日幣', done:false},
+                    {text:'筆', done:false}, {text:'備用藥品', done:false}, {text:'保養品', done:false},
+                    {text:'彩妝品', done:false}, {text:'換洗衣物', done:false}, {text:'寶寶尿布及副食品', done:false},
+                    {text:'充電器', done:false}, {text:'行動電源', done:false}, {text:'購物袋', done:false}
+                ],
+                flights: {
+                    dep: { boarding: '', gate: '', seat: '' },
+                    ret: { boarding: '', gate: '', seat: '' }
+                },
+                finance: { rate: 0.21, list: [] },
+                itinerary: [
+                    { id: 101, day: 1, time: '05:00', category: '交通', location: '桃園機場', note: '抵達並報到' },
+                    { id: 102, day: 1, time: '06:50', category: '航班', location: 'IT230 起飛', note: '往那霸' },
+                    { id: 103, day: 1, time: '09:20', category: '交通', location: '抵達那霸機場', note: '11-B 月台搭接駁車往 SKY Rent A Car' },
+                    { id: 104, day: 1, time: '11:00', category: '景點', location: 'DMM 水族館', note: '預計11點前抵達。午餐於 iias' },
+                    { id: 105, day: 1, time: '14:30', category: '景點', location: '美國村', note: '永旺或北谷町停車。足浴：美浜の湯、LeQu一樓。' },
+                    { id: 106, day: 1, time: '18:30', category: '交通', location: 'Twin Line Hotel Yanbaru', note: '辦理入住' },
+                    
+                    { id: 201, day: 2, time: '09:40', category: '景點', location: '瀨底島-透明獨木舟', note: '09:00抵達。' },
+                    { id: 202, day: 2, time: '11:30', category: '美食', location: 'Kurumaebi Kitchen TAMAYA', note: '午餐享用。' },
+                    { id: 203, day: 2, time: '13:00', category: '購物', location: 'Nago Bay Market', note: '採買。周邊有A&W、Blue seal' },
+                    { id: 204, day: 2, time: '15:00', category: '景點', location: 'ヘリオス酒造 (酒窖參觀)', note: '預約15:00場次' },
+                    { id: 205, day: 2, time: '18:00', category: '美食', location: '美ら花別邸', note: '晚餐享用' },
+
+                    { id: 301, day: 3, time: '09:30', category: '景點', location: '志良堂草莓園', note: '40分鐘採草莓吃到飽' },
+                    { id: 302, day: 3, time: '11:30', category: '景點', location: '宜野座道路休息站', note: '遊戲場遊玩、採買、午餐(停2小時)' },
+                    { id: 303, day: 3, time: '14:30', category: '購物', location: 'Birthday名護店/唐吉訶德', note: '中途可去PANCHORI-NA買麵包' },
+                    { id: 304, day: 3, time: '18:30', category: '美食', location: '飯店自助晚餐', note: '' },
+
+                    { id: 401, day: 4, time: '09:30', category: '其他', location: '退房前往兒童王國', note: '預計停留3~4小時' },
+                    { id: 402, day: 4, time: '13:30', category: '購物', location: '永旺夢樂城', note: '午餐並購物至16:30' },
+                    { id: 403, day: 4, time: '17:00', category: '交通', location: 'SKY 還車 (那霸店)', note: '還車前記得加滿油箱' },
+                    { id: 404, day: 4, time: '18:30', category: '交通', location: '入住 皇家花園酒店 ICONIC', note: '晚餐鳥貴族' },
+
+                    { id: 501, day: 5, time: '10:00', category: '購物', location: 'Parco City (全天)', note: '縣廳北口搭公車，回程計程車' },
+
+                    { id: 601, day: 6, time: '09:00', category: '其他', location: '飯店游泳池', note: '休閒時光' },
+                    { id: 602, day: 6, time: '11:30', category: '美食', location: '飯店自助午餐', note: '' },
+                    { id: 603, day: 6, time: '14:00', category: '景點', location: '首里城、西來院達摩寺', note: '停留約2小時' },
+                    { id: 604, day: 6, time: '16:30', category: '景點', location: 'DFS teamLab', note: '光影藝術公園' },
+
+                    // Day 7 (4/11) 行程修正加回
+                    { id: 701, day: 7, time: '10:00', category: '購物', location: '壺屋通 / 國際通', note: '散策與最後逛街' },
+                    { id: 702, day: 7, time: '18:00', category: '交通', location: '返回飯店取行李', note: '前往那霸機場' },
+                    { id: 703, day: 7, time: '19:00', category: '購物', location: '機場國內線採購', note: '最後採購與晚餐' },
+                    { id: 704, day: 7, time: '19:50', category: '航班', location: '開櫃辦理報到', note: '請自行評估時間' },
+                    { id: 705, day: 7, time: '21:40', category: '航班', location: 'IT233 起飛', note: '預計22:10抵達桃園機場' }
+                ]
+            };
+
+            const saved = JSON.parse(localStorage.getItem('okinawa_final_v10'));
+            const state = saved || initialData;
+
+            const todos = ref(state.todos);
+            const flights = ref(state.flights);
+            const itinerary = ref(state.itinerary);
+            const finance = ref(state.finance);
+
+            watch([todos, flights, itinerary, finance], () => {
+                localStorage.setItem('okinawa_final_v10', JSON.stringify({
+                    todos: todos.value, flights: flights.value, itinerary: itinerary.value, finance: finance.value
+                }));
+            }, { deep: true });
+
+            const filteredItinerary = computed(() => {
+                return itinerary.value.filter(i => Number(i.day) === activeDay.value).sort((a,b) => a.time.localeCompare(b.time));
+            });
+
+            const totalJPY = computed(() => finance.value.list.reduce((sum, item) => sum + (item.amount || 0), 0));
+            const totalTWD = computed(() => Math.round(totalJPY.value * finance.value.rate));
+
+            const addExpense = () => { if(newExpense.value.name && newExpense.value.amount) { finance.value.list.unshift({...newExpense.value}); newExpense.value = {name:'', amount:null}; } };
+            const addItem = () => { itinerary.value.push({ id: Date.now(), day: activeDay.value, time: '12:00', category: '景點', location: '', note: '' }); };
+            const deleteItem = (id) => { itinerary.value = itinerary.value.filter(i => i.id !== id); };
+            const getTypeColor = (cat) => {
+                const colors = { '景點': '#FBBF24', '交通': '#60A5FA', '航班': '#818CF8', '美食': '#F87171', '購物': '#F472B6' };
+                return colors[cat] || '#A8A29E';
+            };
+
+            onMounted(() => lucide.createIcons());
+            watch([currentView, activeDay], () => setTimeout(lucide.createIcons, 10));
+
+            return { activeDay, dateRange, currentView, todos, itinerary, filteredItinerary, categories, flights, finance, newExpense, totalJPY, totalTWD, addExpense, addItem, deleteItem, getTypeColor };
+        }
+    }).mount('#app');
+</script>
+</body>
+</html>
